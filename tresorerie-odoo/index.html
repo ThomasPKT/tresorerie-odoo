@@ -679,7 +679,7 @@ const switchPage = async (i, el) => {
 };
 
 // ── COMMANDES EN COURS
-const ODOO_WEB = () => 'https://' + (SESSION.odooUrl || 'prokopton.odoo.com') + '/odoo';
+const ODOO_WEB = () => 'https://' + SESSION.odooUrl + '/odoo';
 let ORDERS = null;
 let ORD_FILTER = { pf: false, ng: false };
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
