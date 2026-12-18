@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Trésorerie — Prokoptôn</title>
+<title>Pilotage — Prokoptôn</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -171,6 +171,28 @@ tbody tr:hover td { background: #FAFAF8; }
 
 .footer { text-align: center; font-size: 11px; color: var(--text3); padding: 2rem 0 3rem; }
 .lastupdate { font-size: 11px; color: rgba(255,255,255,0.35); }
+
+/* ── COMMANDES EN COURS ── */
+.kpi-grid.four { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 900px) { .kpi-grid.four { grid-template-columns: 1fr 1fr; } }
+.card-count { font-size: 10px; color: var(--text3); font-weight: 500; }
+.orders-table td { vertical-align: top; }
+.orders-table a { color: inherit; text-decoration: none; }
+.orders-table a:hover { color: var(--brand); text-decoration: underline; }
+.cell-main { color: var(--black); font-weight: 500; }
+.cell-sub { font-size: 11px; color: var(--text3); margin-top: 2px; }
+.steps { display: flex; gap: 3px; margin-top: 2px; }
+.step { flex: 1; min-width: 14px; height: 6px; border-radius: 3px; background: var(--border-md); position: relative; cursor: default; }
+.step.done { background: var(--green); }
+.step.next { background: var(--brand); }
+.step .chart-tooltip { bottom: calc(100% + 6px); }
+.step:hover .chart-tooltip { opacity: 1; }
+.next-step { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color: var(--black); }
+.dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.dot.red { background: var(--brand); } .dot.amber { background: #C99A1E; } .dot.blue { background: var(--blue); } .dot.green { background: var(--green); }
+.row-late td:first-child { box-shadow: inset 3px 0 0 var(--brand); }
+.toggle-wrap { display: flex; gap: 4px; }
+.warn-note { font-size: 11px; color: var(--text3); padding: 8px 16px; border-top: 0.5px solid var(--border); }
 </style>
 </head>
 <body>
@@ -202,7 +224,7 @@ tbody tr:hover td { background: #FAFAF8; }
     <div class="topbar-logo">
       <span class="topbar-logo-name">Prokoptôn</span>
       <div class="topbar-pipe"></div>
-      <span class="topbar-logo-sub">Trésorerie</span>
+      <span class="topbar-logo-sub">Pilotage</span>
     </div>
     <div class="topbar-right">
       <span class="lastupdate" id="lastUpdate"></span>
@@ -222,6 +244,10 @@ tbody tr:hover td { background: #FAFAF8; }
     <div class="nav-tab" onclick="switchPage(1, this)">
       <svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
       Bancaire
+    </div>
+    <div class="nav-tab" onclick="switchPage(2, this)">
+      <svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+      Commandes en cours
     </div>
   </nav>
 
@@ -323,7 +349,46 @@ tbody tr:hover td { background: #FAFAF8; }
       </div>
     </div>
 
-    <div class="footer">Données issues de votre Odoo en temps réel &nbsp;·&nbsp; Prokoptôn Trésorerie</div>
+    <!-- PAGE COMMANDES EN COURS -->
+    <div class="page" id="page-2">
+      <div class="kpi-grid four">
+        <div class="kpi"><div class="kpi-label">Commandes en cours</div><div class="kpi-value" id="kpiOrdCount">—</div><div class="kpi-sub" id="kpiOrdCountSub">produits finis · négoce</div></div>
+        <div class="kpi"><div class="kpi-label">CA HT en cours</div><div class="kpi-value blue" id="kpiOrdCa">—</div><div class="kpi-sub" id="kpiOrdCaSub">commandes liées</div></div>
+        <div class="kpi"><div class="kpi-label">Marge en cours</div><div class="kpi-value green" id="kpiOrdMargin">—</div><div class="kpi-sub" id="kpiOrdMarginSub">sur le CA lié</div></div>
+        <div class="kpi"><div class="kpi-label">En retard</div><div class="kpi-value red" id="kpiOrdLate">—</div><div class="kpi-sub">étape ou livraison dépassée</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Produits finis <span class="card-count" id="pfCount"></span></span>
+          <div class="toggle-wrap">
+            <button class="subtab active" id="btnPfAll" onclick="setOrdFilter('pf', false)">Tous</button>
+            <button class="subtab" id="btnPfLate" onclick="setOrdFilter('pf', true)">En retard</button>
+          </div>
+        </div>
+        <table class="orders-table">
+          <thead><tr><th>Projet / client</th><th style="width:20%">Avancement</th><th>Prochaine étape</th><th>Livraison prévue</th><th class="td-right">Montant HT</th><th class="td-right">Marge</th></tr></thead>
+          <tbody id="tbody-pf"><tr><td colspan="6" class="empty-state">Aucune donnée chargée.</td></tr></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Négoce <span class="card-count" id="ngCount"></span></span>
+          <div class="toggle-wrap">
+            <button class="subtab active" id="btnNgAll" onclick="setOrdFilter('ng', false)">Tous</button>
+            <button class="subtab" id="btnNgLate" onclick="setOrdFilter('ng', true)">En retard</button>
+          </div>
+        </div>
+        <table class="orders-table">
+          <thead><tr><th>Client / commande</th><th>Fournisseur</th><th>Prochaine action</th><th>Livraison prévue</th><th class="td-right">Montant HT</th><th class="td-right">Marge</th></tr></thead>
+          <tbody id="tbody-ng"><tr><td colspan="6" class="empty-state">Aucune donnée chargée.</td></tr></tbody>
+        </table>
+        <div class="warn-note" id="ordWarnings" style="display:none"></div>
+      </div>
+    </div>
+
+    <div class="footer">Données issues de votre Odoo en temps réel &nbsp;·&nbsp; Prokoptôn Pilotage</div>
   </div>
 </div>
 
@@ -488,6 +553,7 @@ const loadData = async () => {
 
     if (FILTERS.companies.length === 0) await loadFilters();
     if (CURRENT_PAGE === 1) await loadTransactions();
+    if (CURRENT_PAGE === 2) await loadOrders();
   } catch(e) {
     setStatus('error', e.message);
   } finally {
@@ -524,7 +590,6 @@ const onCompanyChange = async () => {
   const companyId = document.getElementById('filterCompany').value;
   updateJournalSelect(companyId ? parseInt(companyId) : null);
   await loadData();
-  if (CURRENT_PAGE === 1) await loadTransactions();
 };
 
 const onJournalChange = async () => {
@@ -610,6 +675,98 @@ const switchPage = async (i, el) => {
   } else {
     jLabel.style.display = 'none'; jSel.style.display = 'none'; jSep.style.display = 'none';
   }
+  if (i === 2 && SESSION.uid && !ORDERS) await loadOrders();
+};
+
+// ── COMMANDES EN COURS
+const ODOO_WEB = () => 'https://' + (SESSION.odooUrl || 'prokopton.odoo.com') + '/odoo';
+let ORDERS = null;
+let ORD_FILTER = { pf: false, ng: false };
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmtShort = d => d ? new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' }) : null;
+const dueTag = d => {
+  if (!d) return '';
+  const n = daysDiff(d);
+  if (n < 0) return '<span class="pill pill-red">' + Math.abs(n) + 'j de retard</span>';
+  if (n <= 7) return '<span class="pill pill-amber">' + fmtShort(d) + '</span>';
+  return '<span class="cell-sub" style="margin:0">' + fmtShort(d) + '</span>';
+};
+const marginCell = (m, amt) => {
+  if (m === null || m === undefined || amt === null) return '<td class="td-right td-mono">—</td>';
+  const pct = amt ? Math.round(m / amt * 100) : 0;
+  return '<td class="td-right"><span style="color:' + (m >= 0 ? 'var(--green)' : 'var(--brand)') + ';font-weight:500">' + fmt(m) + '</span><div class="cell-sub">' + pct + ' %</div></td>';
+};
+const PO_STATE = { draft: 'Devis', sent: 'Devis envoyé', 'to approve': 'À approuver', purchase: 'Confirmée', done: 'Verrouillée' };
+const RECEIPT = { pending: 'à recevoir', partial: 'réception partielle', full: 'reçue' };
+
+const renderOrders = () => {
+  if (!ORDERS) return;
+  const pf = ORDERS.produitsFinis || [], ng = ORDERS.negoce || [];
+  const all = [...pf, ...ng];
+  const linked = all.filter(o => o.amount !== null);
+  const ca = linked.reduce((s, o) => s + (o.amount || 0), 0);
+  const withMargin = linked.filter(o => o.margin !== null && o.margin !== undefined);
+  const mg = withMargin.reduce((s, o) => s + o.margin, 0);
+  const caM = withMargin.reduce((s, o) => s + (o.amount || 0), 0);
+  document.getElementById('kpiOrdCount').textContent = all.length;
+  document.getElementById('kpiOrdCountSub').textContent = pf.length + ' produits finis · ' + ng.length + ' négoce';
+  document.getElementById('kpiOrdCa').textContent = fmt(ca);
+  document.getElementById('kpiOrdCaSub').textContent = linked.length + ' commandes chiffrées sur ' + all.length;
+  document.getElementById('kpiOrdMargin').textContent = withMargin.length ? fmt(mg) : '—';
+  document.getElementById('kpiOrdMarginSub').textContent = withMargin.length && caM ? Math.round(mg / caM * 100) + ' % du CA concerné' : 'marge indisponible';
+  document.getElementById('kpiOrdLate').textContent = all.filter(o => o.late).length;
+
+  const pfRows = pf.filter(o => !ORD_FILTER.pf || o.late);
+  document.getElementById('pfCount').textContent = '· ' + pf.length;
+  document.getElementById('tbody-pf').innerHTML = pfRows.length ? pfRows.map(o => {
+    const nextIdx = o.steps.findIndex(s => !s.done);
+    const steps = o.steps.map((s, i) => '<div class="step ' + (s.done ? 'done' : i === nextIdx ? 'next' : '') + '"><div class="chart-tooltip">' + esc(s.name) + (s.deadline ? ' · ' + fmtShort(s.deadline) : '') + '</div></div>').join('');
+    const doneCount = o.steps.filter(s => s.done).length;
+    const so = o.soId ? '<a href="' + ODOO_WEB() + '/sale.order/' + o.soId + '" target="_blank">' + esc(o.soName) + '</a>' : '<span title="Aucune commande client liée au projet">commande non liée</span>';
+    return '<tr class="' + (o.late ? 'row-late' : '') + '">' +
+      '<td><div class="cell-main"><a href="' + ODOO_WEB() + '/project/' + o.projectId + '/tasks" target="_blank">' + esc(o.project) + '</a></div><div class="cell-sub">' + esc(o.client || '—') + ' · ' + so + '</div></td>' +
+      '<td>' + (o.steps.length ? '<div class="steps">' + steps + '</div><div class="cell-sub">' + doneCount + ' / ' + o.steps.length + ' étapes</div>' : '<span class="cell-sub">Pas d\'étapes</span>') + '</td>' +
+      '<td><div class="next-step"><span class="dot ' + (o.late ? 'red' : 'blue') + '"></span>' + esc(o.nextStep) + ' ' + dueTag(o.nextDeadline) + '</div></td>' +
+      '<td>' + (o.deliveryDate ? dueTag(o.deliveryDate) : '<span class="cell-sub" style="margin:0">Non définie</span>') + '</td>' +
+      '<td class="amt-neu">' + (o.amount !== null ? fmt(o.amount) : '—') + '</td>' + marginCell(o.margin, o.amount) + '</tr>';
+  }).join('') : '<tr><td colspan="6" class="empty-state">' + (ORD_FILTER.pf ? 'Aucun projet en retard.' : 'Aucun projet « Produits finis » en cours.') + '</td></tr>';
+
+  const ngRows = ng.filter(o => !ORD_FILTER.ng || o.late);
+  document.getElementById('ngCount').textContent = '· ' + ng.length;
+  document.getElementById('tbody-ng').innerHTML = ngRows.length ? ngRows.map(o => {
+    const pos = o.pos.length ? o.pos.map(p => '<div><a href="' + ODOO_WEB() + '/purchase.order/' + p.id + '" target="_blank">' + esc(p.name) + '</a> · ' + esc(p.supplier || '') + '<div class="cell-sub">' + (PO_STATE[p.state] || p.state) + (p.receipt && ['purchase', 'done'].includes(p.state) ? ' · ' + RECEIPT[p.receipt] : '') + '</div></div>').join('') : '<span class="cell-sub" style="margin:0">Aucune commande fournisseur</span>';
+    return '<tr class="' + (o.late ? 'row-late' : '') + '">' +
+      '<td><div class="cell-main">' + esc(o.client || '—') + '</div><div class="cell-sub"><a href="' + ODOO_WEB() + '/sale.order/' + o.soId + '" target="_blank">' + esc(o.soName) + '</a> · ' + (fmtShort(o.dateOrder) || '') + '</div></td>' +
+      '<td>' + pos + '</td>' +
+      '<td><div class="next-step"><span class="dot ' + o.level + '"></span>' + esc(o.nextStep) + '</div></td>' +
+      '<td>' + (o.deliveryDate ? dueTag(o.deliveryDate) : '<span class="cell-sub" style="margin:0">Non définie</span>') + '</td>' +
+      '<td class="amt-neu">' + fmt(o.amount) + '</td>' + marginCell(o.margin, o.amount) + '</tr>';
+  }).join('') : '<tr><td colspan="6" class="empty-state">' + (ORD_FILTER.ng ? 'Aucune commande en retard.' : 'Aucune commande négoce en cours.') + '</td></tr>';
+
+  const w = document.getElementById('ordWarnings');
+  w.style.display = (ORDERS.warnings || []).length ? 'block' : 'none';
+  w.textContent = (ORDERS.warnings || []).join(' · ');
+};
+
+const loadOrders = async () => {
+  const companyId = document.getElementById('filterCompany')?.value || '';
+  document.getElementById('tbody-pf').innerHTML = document.getElementById('tbody-ng').innerHTML = '<tr><td colspan="6" class="empty-state">Chargement des commandes…</td></tr>';
+  try {
+    ORDERS = await apiPost('/orders', { ...SESSION, companyId: companyId ? parseInt(companyId) : null });
+    renderOrders();
+  } catch (e) {
+    ORDERS = null;
+    document.getElementById('tbody-pf').innerHTML = '<tr><td colspan="6" class="empty-state">Erreur : ' + esc(e.message) + '</td></tr>';
+    document.getElementById('tbody-ng').innerHTML = '';
+  }
+};
+
+const setOrdFilter = (key, late) => {
+  ORD_FILTER[key] = late;
+  const pre = key === 'pf' ? 'btnPf' : 'btnNg';
+  document.getElementById(pre + 'All').classList.toggle('active', !late);
+  document.getElementById(pre + 'Late').classList.toggle('active', late);
+  renderOrders();
 };
 
 const switchInvoiceTab = (i, el) => {
@@ -647,7 +804,7 @@ const handleConnect = async () => {
 
 const handleLogout = () => {
   sessionStorage.removeItem('tresorerie_session');
-  SESSION = {}; FILTERS = { companies: [], journals: [] };
+  SESSION = {}; FILTERS = { companies: [], journals: [] }; ORDERS = null;
   document.getElementById('dashboard').style.display = 'none';
   document.getElementById('loginScreen').style.display = 'flex';
   document.getElementById('dashPassword').value = '';
